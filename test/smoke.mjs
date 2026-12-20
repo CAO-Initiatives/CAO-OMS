@@ -4202,7 +4202,35 @@ console.log('\n# Rev 54: categories, the Brief and the shell (R-04, A-12, C-08, 
      /b\.dataset&&b\.dataset\.tab===t/.test(String(G('go') || '')),
      'hiding Admin and Import shifted every index for a non-admin session');
   ok('C-16: every nav button carries its tab name',
-     (html.match(/data-tab="/g) || []).length === 10, (html.match(/data-tab="/g) || []).length + ' found');
+     (html.match(/data-tab="/g) || []).length === 11, (html.match(/data-tab="/g) || []).length + ' found');
+
+  // Rev 75. CoS Tracker: private to one account, never synced, cleared on sign-out.
+  ok('Rev 75: the CoS view is not a synced collection',
+     !/OMS_COLLECTIONS=\[[^\]]*cos/.test(main) && !/ST\.cos/.test(main));
+  ok('Rev 75: the CoS rows never enter ST or reach the gateway',
+     !/OMS_QUEUE_SYNC|ST\[|save\(\)|OMS_GATEWAY/.test(['omsCosImport','omsCosClear','rCos','omsCosTable','omsCosLoad'].map(n => String(G(n) || '')).join('\n')));
+  ok('Rev 75: sign-out clears the CoS rows', /localStorage\.removeItem\(OMS_COS_KEY\)\}catch\(_\)\{\}location\.replace/.test(main));
+  ok('Rev 75: the CoS tab is admin-only and named to one account',
+     /function OMS_COS_VISIBLE\(\)\{return OMS_IS_ADMIN\(\)&&\/hossam\/i/.test(main));
+  ok('Rev 75: a remembered CoS tab is not restored for another account',
+     /if\(tab==='cos'&&!OMS_COS_VISIBLE\(\)\)return null/.test(String(G('omsRestorePrefs') || '')));
+  {
+    const rows = G('omsCosParseCsv')('Title,Item id,Status,Due date,Needs the Dean\n"PCORI, update",EB-01,Not started,12/18/2026,Decide\nDone thing,EB-02,Closed,,\n');
+    const n = rows.map(G('omsCosNormalize'));
+    ok('Rev 75: the List CSV parses, quoted commas included', n.length === 2 && n[0].title === 'PCORI, update' && n[0].id === 'EB-01', JSON.stringify(n[0]));
+    ok('Rev 75: a List date (m/d/yyyy) becomes ISO', n[0].due === '2026-12-18', n[0].due);
+    const f = G('omsCosFlagOf');
+    ok('Rev 75: an open past-due item is Overdue, a closed one is not',
+       f(n[0], 'Overdue', '2026-12-19') === true && f(n[1], 'Overdue', '2026-12-19') === false);
+    ok('Rev 75: Needs the Dean reads the column, closed items only count as Done',
+       f(n[0], 'Needs the Dean', '2026-12-19') === true && f(n[1], 'Done', '2026-12-19') === true && f(n[1], 'Open', '2026-12-19') === false);
+    const r3 = G('omsCosNormalize')({'Title':'Onboarding','Kind':'Initiative','Delivery owner':'Hossam Elsaie'});
+    ok('Rev 75: a row with no Category takes it from Kind', r3.category === 'VDSI', r3.category);
+    ok('Rev 75: Waiting on defaults to Me for your own item, The Dean when the Dean is needed',
+       G('omsCosWaitOf')(r3) === 'Me' && G('omsCosWaitOf')(n[0]) === 'The Dean');
+    ok('Rev 75: a List Category column wins over the Kind default',
+       G('omsCosNormalize')({'Title':'x','Kind':'Initiative','Category':'Admin'}).category === 'Admin');
+  }
 
   ok('C-10: calItemClick is gone', typeof G('calItemClick') !== 'function' && !/function calItemClick\(/.test(main));
   ok('C-10: calItemDelete is gone', typeof G('calItemDelete') !== 'function' && !/function calItemDelete\(/.test(main));
