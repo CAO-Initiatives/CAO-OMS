@@ -4210,8 +4210,27 @@ console.log('\n# Rev 54: categories, the Brief and the shell (R-04, A-12, C-08, 
   ok('Rev 75: the CoS rows never enter ST or reach the gateway',
      !/OMS_QUEUE_SYNC|ST\[|save\(\)|OMS_GATEWAY/.test(['omsCosImport','omsCosClear','rCos','omsCosTable','omsCosLoad'].map(n => String(G(n) || '')).join('\n')));
   ok('Rev 75: sign-out clears the CoS rows', /localStorage\.removeItem\(OMS_COS_KEY\)\}catch\(_\)\{\}location\.replace/.test(main));
-  ok('Rev 75: the CoS tab is admin-only and named to one account',
-     /function OMS_COS_VISIBLE\(\)\{return OMS_IS_ADMIN\(\)&&\/hossam\/i/.test(main));
+  ok('Rev 76: the CoS gate compares the whole account id, never a name',
+     /function OMS_COS_VISIBLE\(\)\{return OMS_IS_ADMIN\(\)&&String\(OMS_USER\.id\|\|''\)\.trim\(\)\.toLowerCase\(\)===OMS_COS_OWNER_ID\}/.test(main) &&
+     !/displayName/.test(String(G('OMS_COS_VISIBLE') || '')));
+  {
+    const vis = u => { T.fn('OMS_USER=' + JSON.stringify(u)); return G('OMS_COS_VISIBLE')(); };
+    ok('Rev 76: the owning admin account sees the CoS tab',
+       vis({ id: 'hossam.elsaie@advocatehealth.org', displayName: 'Hossam Elsaie', role: 'admin' }) === true);
+    ok('Rev 76: the id match ignores case and stray spaces',
+       vis({ id: ' Hossam.Elsaie@AdvocateHealth.org ', displayName: 'Hossam Elsaie', role: 'admin' }) === true);
+    ok('Rev 76: another admin does not see it',
+       vis({ id: 'someone.else@advocatehealth.org', displayName: 'Someone Else', role: 'admin' }) === false);
+    ok('Rev 76: an admin whose display name is Hossam does not see it',
+       vis({ id: 'hossam.other@advocatehealth.org', displayName: 'Hossam Elsaie', role: 'admin' }) === false);
+    ok('Rev 76: an id that only contains the owner address does not match',
+       vis({ id: 'x-hossam.elsaie@advocatehealth.org.example', displayName: 'Hossam Elsaie', role: 'admin' }) === false);
+    ok('Rev 76: the owner id without the admin role does not see it',
+       vis({ id: 'hossam.elsaie@advocatehealth.org', displayName: 'Hossam Elsaie', role: 'editor' }) === false);
+    ok('Rev 76: an account with no id does not see it',
+       vis({ displayName: 'Hossam Elsaie', role: 'admin' }) === false);
+    T.fn("OMS_USER={role:'admin',displayName:'Hossam Elsaie'}");
+  }
   ok('Rev 75: a remembered CoS tab is not restored for another account',
      /if\(tab==='cos'&&!OMS_COS_VISIBLE\(\)\)return null/.test(String(G('omsRestorePrefs') || '')));
   {
